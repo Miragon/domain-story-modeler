@@ -94,7 +94,6 @@
     "zip-build": "1.8.0"
   },
   "resolutions": {
-    "dompurify": "3.5.0",
-    "tar": "7.5.22"
+    "dompurify": "3.5.0"
   }
 }
