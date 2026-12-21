@@ -4,7 +4,7 @@ This repository uses pinned tooling, GitHub Actions CI, Dependabot, and Release 
 
 ## Local toolchain
 
-Use Node `24.21.0`, Corepack `0.36.0`, and Yarn `4.18.0`. The repository records Node in `.nvmrc`, Corepack in `devDependencies`, and Yarn in `packageManager`.
+Use Node `24.24.0`, Corepack `0.36.0`, and Yarn `4.18.0`. The repository records Node in `.nvmrc`, Corepack in `devDependencies`, and Yarn in `packageManager`.
 
 ```sh
 nvm install
