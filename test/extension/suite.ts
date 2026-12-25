@@ -47,6 +47,22 @@ async function canvas(browser: Browser): Promise<Frame> {
     return until("rendered Egon canvas", async () => (await canvasFrames(browser))[0]);
 }
 
+async function framesWithShapes(browser: Browser): Promise<Frame[]> {
+    const frames: Frame[] = [];
+    for (const frame of await canvasFrames(browser)) {
+        try {
+            if (await frame.locator(".djs-element.djs-shape").count()) frames.push(frame);
+        } catch { /* A frame may detach while an editor closes. */ }
+    }
+    return frames;
+}
+
+async function reopenStory(browser: Browser, uri: vscode.Uri): Promise<void> {
+    await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+    await until("closed story canvas", async () => (await canvasFrames(browser)).length === 0 || undefined);
+    await openStory(uri);
+}
+
 function nearMatrix(actual: string | null, expected: string): boolean {
     const numbers = (value: string): number[] => [...value.matchAll(/-?\d+(?:\.\d+)?/g)].map((match) => Number(match[0]));
     const left = numbers(actual ?? "");
@@ -121,9 +137,8 @@ export async function run(): Promise<void> {
         await until("canvas edit in open buffer", async () => JSON.parse((await vscode.workspace.openTextDocument(uri)).getText()).domainStory.businessObjects.length > 0 || undefined);
         await save(uri);
         await until("saved actor on disk", () => JSON.parse(readFileSync(uri.fsPath, "utf8")).domainStory.businessObjects.length > 0 || undefined);
-        await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
-        await openStory(uri);
-        assert.ok(await (await canvas(browser)).locator(".djs-element.djs-shape").count() > 0);
+        await reopenStory(browser, uri);
+        await until("saved actor on reopened canvas", async () => (await framesWithShapes(browser)).length > 0 || undefined);
     });
 
     scenario("synchronizes source changes, undo and redo, then saves", async () => {
@@ -152,12 +167,11 @@ export async function run(): Promise<void> {
         await openStory(second, vscode.ViewColumn.Beside);
         await until("two story canvases", async () => (await canvasFrames(browser)).length >= 2 || undefined);
         await openStory(first, vscode.ViewColumn.Three);
-        const frames = await until("three story canvases", async () => {
-            const found = await canvasFrames(browser);
-            return found.length >= 3 ? found : undefined;
+        await until("three story canvases", async () => (await canvasFrames(browser)).length >= 3 || undefined);
+        const firstFrames = await until("actor in both first-story panels", async () => {
+            const found = await framesWithShapes(browser);
+            return found.length >= 2 ? found : undefined;
         });
-        const firstFrames: Frame[] = [];
-        for (const frame of frames) if (await frame.locator(".djs-element.djs-shape").count()) firstFrames.push(frame);
         assert.equal(firstFrames.length, 2, "Both first-story panels render the actor; the other story stays empty");
         await addActor(firstFrames[0]);
         await until("split editor convergence", async () => JSON.parse((await vscode.workspace.openTextDocument(first)).getText()).domainStory.businessObjects.length === 2 || undefined);
@@ -241,9 +255,8 @@ export async function run(): Promise<void> {
         await until("legacy canvas edit in open buffer", async () => (await vscode.workspace.openTextDocument(uri)).isDirty || undefined);
         await save(uri);
         await until("legacy converted to v4", () => JSON.parse(readFileSync(uri.fsPath, "utf8")).domainStory?.version === "4.0.0" || undefined);
-        await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
-        await openStory(uri);
-        assert.ok(await (await canvas(browser)).locator(".djs-element.djs-shape").count() > 0);
+        await reopenStory(browser, uri);
+        await until("saved actor on reopened canvas", async () => (await framesWithShapes(browser)).length > 0 || undefined);
     });
 
     try {
